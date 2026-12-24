@@ -1,40 +1,46 @@
-# BLOB-PAGE-EXPORTER
+# Blob Page Exporter
 
-一个轻量级的浏览器端脚本，用于将**在线阅读器中以 blob / canvas / background-image 形式渲染的页面图像**导出为本地 PNG 文件。
+Export blob images and readable canvases from the current document to one ZIP of numbered PNGs. No build, server, or runtime dependencies.
 
-适用于：页面内容你能在浏览器中看到，但无法通过右键或网络面板直接下载的情况。
+**[中文说明](README.zh-CN.md)** · [Script](exporter.js) · [Demo source](demo.html) · [MIT](LICENSE)
 
----
+## Try it offline
 
-## 背景说明
+Download the [repository ZIP](https://github.com/van-artist/blob-page-exporter/archive/refs/heads/main.zip), extract it and open **demo.html** in Chromium. Click **Export ZIP**. The three 480 × 640 PNGs should show a blue 01, green 02 and orange 03. Set both fields to 2 to export just the canvas.
 
-许多在线 PDF / 文档阅读器并不会直接加载可下载的图片资源，而是：
+## Use on your own document
 
-- 将每一页渲染为 `blob:` URL
-- 或在浏览器内存中以 canvas / CSS background-image 的形式存在
+1. Load the pages you want. For an embedded reader, select the reader frame in DevTools.
+2. Review [exporter.js](exporter.js) before running it as a DevTools Snippet. Only run code you understand and trust. The panel opens without starting a download.
+3. Check the counts. **Rescan** refreshes the list and resets the range. **From** and **To** are inclusive, starting at 1.
+4. Choose **Export ZIP**. **Cancel** discards the batch after the current operation. **Close** removes the panel.
 
-这类资源**并不是真实的网络地址**，只能在创建它们的 JavaScript 执行上下文中访问。本项目正是基于这一特性，在页面内部导出这些图像数据。
+Selecting 4–6 produces `pages_4-6.zip` with names like `page_00004.png`. Failed items leave gaps. The panel reports the first 20 failed indices. “Packed” counts encoded images, so check your browser for the actual download.
 
----
+## What gets exported?
 
-## 使用前须知
+| Source | Output |
+| --- | --- |
+| Image with a selected blob URL | Decoded bitmap converted to PNG, including JPEG inputs |
+| Canvas with nonzero dimensions | Current readable backing pixels |
+| CSS background with a blob URL | Source bitmap without CSS positioning or effects |
 
-- 页面内容通常是**按需加载**的，请先滚动到需要导出的页面范围。
-- 如果阅读器使用了 iframe 嵌套，请在浏览器开发者工具中**切换到对应文档的执行上下文**后再运行脚本。
-- 不同站点的 DOM 结构与渲染策略不同，导出的顺序和页码不一定完全一致。
+The scan follows DOM order, including hidden elements and unrelated graphics. Identical blob URLs count once. Canvas elements count separately. Indices can differ from printed page numbers. This tool captures individual images, not a composite screenshot or PDF.
 
----
+- Only the current document is scanned. Shadow trees, pseudo-elements and unloaded pages are skipped. Virtualized readers may recycle canvases. Export small batches before scrolling.
+- Revoked URLs, unreadable canvases and browser policy restrictions can cause failures. A blank or cleared canvas may yield a blank PNG.
+- The archive stays in memory. Each source blob is limited to 64 MiB. A batch exceeding 256 MiB of PNG data is discarded. Decoded images can use substantially more memory.
+- The script only fetches blob URLs and does not upload data. Use it only on material you have permission to export. It does not bypass access controls.
 
-## 限制与说明
+## Contributing
 
-- 本项目只能处理在当前页面上下文中可访问的图像数据。
-- 对于完全基于加密流、DRM 或无 blob 暴露的纯 canvas 渲染页面，可能无法生效。
-- 批量下载可能触发浏览器的安全提示，需要手动允许多文件下载。
+Use Python 3.11+ and Node.js for development. Run from the repository root.
 
----
+```sh
+node --check exporter.js
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+python test.py
+```
 
-## 合规与责任
-
-请仅对**你拥有合法访问权限的内容**使用本工具。  
-使用者需自行遵守目标网站的服务条款及当地法律法规。
-
+Include a small synthetic example and a regression test for new source types. For bugs, include the browser version, source type, expected result and panel message. Keep private documents, session information and live blob URLs out of issues.
